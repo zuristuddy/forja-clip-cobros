@@ -161,6 +161,31 @@ describe("respuesta REAL de la API de Clip", () => {
     expect(out.providerId).toBe("72f5e71d-b241-4b64-a044-ca2802e8fdd5");
   });
 
+  it("detecta un pago REAL completado (respuesta capturada tras pagar $1)", async () => {
+    // Respuesta literal de Clip después de pagar el link de verdad con tarjeta.
+    // Esta es LA pieza que sostiene la seguridad: si esto deja de funcionar,
+    // un webhook falso podría colarse.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            ...RESPUESTA_REAL_POST,
+            status: "CHECKOUT_COMPLETED",
+            last_status_message: "The checkout link is completed successfully",
+            modified_at: "2026-08-02T21:10:23Z",
+            receipt_no: "PUtKxto4",
+            payment_id: "e65c8fe0-99b5-4abd-ab03-d009587a256f",
+            metadata: {},
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+    const out = await getCheckoutStatus(env, "72f5e71d-b241-4b64-a044-ca2802e8fdd5");
+    expect(out).toEqual({ ok: true, status: "CHECKOUT_COMPLETED", intentId: undefined });
+  });
+
   it("Clip NO devuelve la metadata que mandamos: por eso no dependemos de ella", async () => {
     // Esto es lo que responde de verdad el GET: metadata vacía aunque el POST
     // la haya incluido. Si algún día la persisten, este test lo cachará.

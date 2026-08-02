@@ -25,15 +25,23 @@ Además la integración es **más simple que la de Stripe**: Clip crea el link e
 una sola llamada, mientras que Stripe necesita dos (precio inline, luego el
 payment link).
 
-## Probado contra la API real
+## Probado con un pago real, no solo con tests
 
-No es una propuesta en papel. Genera links de verdad:
+No es una propuesta en papel. Se generó un link de cobro de verdad, **se pagó
+con tarjeta**, y la verificación lo detectó:
 
 ```
 🔗 https://pago.clip.mx/v3/72f5e71d-b241-4b64-a044-ca2802e8fdd5
+
+ESTADO: CHECKOUT_COMPLETED
+✅ PAGADO. La verificación server-side funciona:
+   el bot marcaría el cobro como pagado y avisaría al dueño.
 ```
 
-**46 tests en verde** y `tsc --noEmit` limpio, sin una sola regresión en los
+También quedó comprobado que la redirección funciona: al terminar el pago, Clip
+manda al cliente exactamente al `redirection_url` que le pasamos.
+
+**47 tests en verde** y `tsc --noEmit` limpio, sin una sola regresión en los
 tests de Stripe que ya existían.
 
 ## El detalle de seguridad que cambia el diseño
@@ -96,9 +104,15 @@ elija Clip a propósito con el setting `payments_provider`.
 
 ## Estado
 
-Verificado contra la API real: creación del link, consulta de estado y formato
-de la respuesta. **Lo que falta por probar es el webhook con un pago completado
-de verdad**, que requiere pagar un link real.
+**Verificado con dinero real:** creación del link, pago con tarjeta, redirección
+del cliente, y la consulta de estado devolviendo `CHECKOUT_COMPLETED`. Esa
+consulta es justamente de lo que depende la seguridad de todo el flujo.
+
+Lo único que falta por ejercitar en vivo es la **recepción** del webhook, que
+requiere un worker desplegado con una URL pública. En la prueba, Clip intentó
+notificar a un dominio de ejemplo que no existe. No cambia el diseño: aunque el
+webhook llegue, no se le cree, y la confirmación depende de la consulta que sí
+está probada.
 
 ---
 
