@@ -126,3 +126,95 @@ pnpm test -- test/integrations/clip.test.ts test/integrations/clipWebhook.test.t
 Nota: la suite completa es inestable si corre en paralelo, porque varias pruebas
 levantan Miniflare y se pelean por puertos locales (`EADDRNOTAVAIL`). Con
 `--no-file-parallelism` pasan las 829. Vale la pena revisarlo en el CI.
+
+---
+
+# Parte 2: avisarle al cliente cuando su pago se confirma
+
+Va en `src/integrations/paymentConfirm.ts`, el helper común, para que aplique a
+Stripe y a Clip al mismo tiempo. Código nuevo:
+
+```ts
+/** Ventana de 24 h de WhatsApp: fuera de ella el free-form se rechaza. */
+const VENTANA_24H_MS = 24 * 60 * 60 * 1000;
+
+function textoPagoRecibido(idioma: string, monto: string, moneda: string): string {
+  const m = `$${monto} ${moneda}`;
+  if (idioma === "en") return `✅ Payment received: ${m}. Thank you! We're getting started on your order.`;
+  if (idioma === "pt-BR") return `✅ Pagamento recebido: ${m}. Obrigado! Já vamos começar com o seu pedido.`;
+  if (idioma === "es-ES") return `✅ ¡Pago recibido! Ya nos ha llegado tu pago de ${m}. Gracias, empezamos con tu pedido.`;
+  return `✅ ¡Listo! Ya nos llegó tu pago de ${m}. Gracias, empezamos con tu pedido.`;
+}
+
+async function avisarAlCliente(env, conv, monto, moneda): Promise<void> {
+  try {
+    if (Date.now() - conv.last_message_at > VENTANA_24H_MS) return;
+    const idioma = await idiomaEfectivo(env);
+    await sendOutbound(env, {
+      conversationId: conv.id,
+      channel: conv.channel,
+      channelUserId: conv.channel_user_id,
+      text: textoPagoRecibido(idioma, monto, moneda.toUpperCase()),
+    });
+  } catch (e) {
+    console.error("[paymentConfirm] customer notify failed:", e);
+  }
+}
+```
+
+`confirmPaymentIntent` gana un cuarto parámetro `notificarCliente = true` y llama
+a `avisarAlCliente` solo si viene en `true`. Reusa `sendOutbound` de
+`src/followup/send.ts` (el mismo que usa `/campana`) y `idiomaEfectivo` de
+`src/idioma.ts`, así el mensaje sale en el idioma del bot.
+
+# Parte 3: la tool "ya pagué"
+
+Necesita poder consultar estado en los dos proveedores. Clip ya lo tiene con
+`getCheckoutStatus`; para Stripe se agrega en `src/integrations/stripe.ts`:
+
+```ts
+export async function getPaymentStatus(
+  env: Env,
+  paymentLinkId: string,
+): Promise<{ ok: true; paid: boolean } | { ok: false; reason: string }> {
+  if (!env.STRIPE_SECRET_KEY) return { ok: false, reason: "not_configured" };
+  try {
+    const res = await fetch(
+      `${STRIPE_API}/checkout/sessions?payment_link=${encodeURIComponent(paymentLinkId)}&limit=1`,
+      { headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } },
+    );
+    if (!res.ok) return { ok: false, reason: `http_${res.status}` };
+    const body = (await res.json()) as { data?: Array<{ payment_status?: string }> };
+    return { ok: true, paid: body.data?.[0]?.payment_status === "paid" };
+  } catch (e: any) {
+    return { ok: false, reason: `transient:${String(e?.message ?? e)}` };
+  }
+}
+```
+
+Y en `src/tools/cobros.ts`, un unificador y la tool:
+
+```ts
+export async function consultarPago(env, provider, providerId) {
+  if (provider === "clip") {
+    const r = await getClipStatus(env, providerId);
+    return r.ok ? { ok: true, paid: r.status === "CHECKOUT_COMPLETED" } : r;
+  }
+  return getStripePaymentStatus(env, providerId);
+}
+```
+
+La tool `verificarPagoTool` (sin argumentos) busca el cobro más reciente de la
+conversación, y:
+
+- si ya está `paid` → responde `{estado:"pagado", yaConfirmado:true}`
+- si no, consulta al proveedor
+- si el proveedor dice pagado → llama `confirmPaymentIntent(..., false)` y
+  responde `{estado:"pagado", yaConfirmado:false}`
+- si no → `{estado:"pendiente"}`
+- si el proveedor no responde → `{estado:"no_verificable"}`, nunca inventa un pago
+
+El `false` del final es el que evita el mensaje duplicado: fue el cliente quien
+preguntó, así que el bot le contesta en ese turno y el aviso automático sobra.
+
+Se registra junto a `sendPaymentLink`, con el mismo guard `paymentsConfigured`.

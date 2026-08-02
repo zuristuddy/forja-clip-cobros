@@ -1,11 +1,17 @@
-# Cobros por WhatsApp con Clip.mx (además de Stripe)
+# Cobros por WhatsApp: Clip.mx, y cerrarle el ciclo al cliente
 
-Integración de **Clip.mx** como proveedor de cobro para el superpoder *Cobros por
-WhatsApp* de Forja, como alternativa a Stripe.
+Tres aportaciones al superpoder *Cobros por WhatsApp* de Forja:
 
-El bot manda el link, el cliente paga con tarjeta **o en efectivo en OXXO**, y al
-dueño le llega el aviso. Mismo flujo de siempre, pero con la pasarela que los
-negocios mexicanos ya usan y en la que ya confían.
+1. **Clip.mx como proveedor alterno a Stripe.** El bot manda el link, el cliente
+   paga con tarjeta **o en efectivo en OXXO**, y al dueño le llega el aviso.
+   Misma mecánica, pero con la pasarela que los negocios mexicanos ya usan.
+2. **Aviso al cliente cuando su pago se confirma.** Hoy solo se entera el dueño;
+   quien pagó se queda sin saber si su dinero llegó.
+3. **Tool "ya pagué".** Cuando el cliente dice que ya pagó, el bot lo verifica en
+   el momento y responde con certeza, en vez de prometer que alguien revisará.
+
+**Las aportaciones 2 y 3 no son de Clip: aplican igual a Stripe**, porque viven en
+el camino común a los dos proveedores.
 
 ## Por qué
 
@@ -90,7 +96,23 @@ más**. Hay un test dedicado a eso.
 | `src/integrations/clipWebhook.ts` | Webhook que verifica contra la API antes de confirmar |
 | `test/integrations/clip.test.ts` | Contrato, auth, monto en pesos, respuesta real capturada |
 | `test/integrations/clipWebhook.test.ts` | Los casos de seguridad y el camino feliz |
+| `test/integrations/avisoCliente.test.ts` | Aviso al cliente, ventana de 24 h, y no duplicar el mensaje |
+| `test/tools/verificarPago.test.ts` | La tool "ya pagué", con Clip y con Stripe |
 | `test/tools/cobrosProvider.test.ts` | Selección de proveedor y persistencia |
+
+## Los dos detalles finos del aviso al cliente
+
+**La ventana de 24 h.** WhatsApp no deja escribirle a alguien que lleva más de 24
+horas sin responder. En la venta normal todo pasa en minutos y ni se acerca, pero
+si el cliente se va y paga al día siguiente, el aviso automático se omite en vez
+de reventar. No se pierde nada: cuando él vuelve a escribir, su mensaje reabre la
+ventana y la tool "ya pagué" lo resuelve.
+
+**No decir lo mismo dos veces.** Si la confirmación nace de que el cliente escribió
+"ya pagué", el bot ya le va a contestar en ese turno. Mandarle además el aviso
+automático le llegaría dos mensajes casi idénticos, uno tras otro. Por eso
+`confirmPaymentIntent` recibe un parámetro para saltarse el aviso cuando fue el
+cliente quien preguntó.
 
 ## Cómo se integra
 
