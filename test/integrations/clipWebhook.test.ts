@@ -18,7 +18,7 @@ import { Db } from "../../src/db/client";
 import { handleClipWebhook } from "../../src/integrations/clipWebhook";
 import type { Env } from "../../src/env";
 
-const CHECKOUT_ID = "1960c5eb-d9ed-4a55-8d65-a377b5";
+const CHECKOUT_ID = "1960c5eb-ejemplo-de-la-doc";
 let env: Env;
 let db: Db;
 

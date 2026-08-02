@@ -35,7 +35,7 @@ describe("createPaymentLink", () => {
     const spy = vi.fn(async (_url: string, _init: RequestInit) =>
       new Response(
         JSON.stringify({
-          payment_request_id: "1960c5eb-d9ed-4a55-8d65-a377b5",
+          payment_request_id: "1960c5eb-ejemplo-de-la-doc",
           payment_request_url: "https://pay.clip.mx/abc123",
         }),
         { status: 200 },
@@ -56,7 +56,7 @@ describe("createPaymentLink", () => {
     });
     expect(out).toEqual({
       url: "https://pay.clip.mx/abc123",
-      providerId: "1960c5eb-d9ed-4a55-8d65-a377b5",
+      providerId: "1960c5eb-ejemplo-de-la-doc",
     });
   });
 
@@ -135,14 +135,14 @@ describe("respuesta REAL de la API de Clip", () => {
   // Capturada de una llamada de verdad a api.payclip.com el 2026-08-02.
   // Sirve de red de seguridad: si Clip cambia el formato, estos tests avisan.
   const RESPUESTA_REAL_POST = {
-    payment_request_id: "72f5e71d-b241-4b64-a044-ca2802e8fdd5",
+    payment_request_id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     object_type: "payment_link",
     status: "CHECKOUT_CREATED",
     last_status_message: "Payment Request created successfully",
     created_at: "2026-08-02T21:01:05Z",
-    payment_request_url: "https://pago.clip.mx/v3/72f5e71d-b241-4b64-a044-ca2802e8fdd5",
+    payment_request_url: "https://pago.clip.mx/v3/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     expires_at: "2026-08-05T21:01:05Z",
-    qr_image_url: "https://qr.payclip.com/72f5e71d-b241-4b64-a044-ca2802e8fdd5?version=v3",
+    qr_image_url: "https://qr.payclip.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee?version=v3",
     api_version: "2",
   };
 
@@ -157,8 +157,8 @@ describe("respuesta REAL de la API de Clip", () => {
       description: "Prueba",
       intentId: "intent-1",
     });
-    expect(out.url).toBe("https://pago.clip.mx/v3/72f5e71d-b241-4b64-a044-ca2802e8fdd5");
-    expect(out.providerId).toBe("72f5e71d-b241-4b64-a044-ca2802e8fdd5");
+    expect(out.url).toBe("https://pago.clip.mx/v3/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    expect(out.providerId).toBe("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
   });
 
   it("detecta un pago REAL completado (respuesta capturada tras pagar $1)", async () => {
@@ -174,15 +174,15 @@ describe("respuesta REAL de la API de Clip", () => {
             status: "CHECKOUT_COMPLETED",
             last_status_message: "The checkout link is completed successfully",
             modified_at: "2026-08-02T21:10:23Z",
-            receipt_no: "PUtKxto4",
-            payment_id: "e65c8fe0-99b5-4abd-ab03-d009587a256f",
+            receipt_no: "RCP12345",
+            payment_id: "11111111-2222-3333-4444-555555555555",
             metadata: {},
           }),
           { status: 200 },
         ),
       ),
     );
-    const out = await getCheckoutStatus(env, "72f5e71d-b241-4b64-a044-ca2802e8fdd5");
+    const out = await getCheckoutStatus(env, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     expect(out).toEqual({ ok: true, status: "CHECKOUT_COMPLETED", intentId: undefined });
   });
 
@@ -198,7 +198,7 @@ describe("respuesta REAL de la API de Clip", () => {
         ),
       ),
     );
-    const out = await getCheckoutStatus(env, "72f5e71d-b241-4b64-a044-ca2802e8fdd5");
+    const out = await getCheckoutStatus(env, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     expect(out).toEqual({ ok: true, status: "CHECKOUT_CREATED", intentId: undefined });
   });
 });

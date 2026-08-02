@@ -31,7 +31,8 @@ No es una propuesta en papel. Se generó un link de cobro de verdad, **se pagó
 con tarjeta**, y la verificación lo detectó:
 
 ```
-🔗 https://pago.clip.mx/v3/72f5e71d-b241-4b64-a044-ca2802e8fdd5
+→ GET /v2/checkout/{payment_request_id}
+← HTTP 200
 
 ESTADO: CHECKOUT_COMPLETED
 ✅ PAGADO. La verificación server-side funciona:
